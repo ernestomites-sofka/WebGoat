@@ -14,13 +14,17 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 class DefaultUserInitializerTest {
 
   @Mock private UserRepository userRepository;
   @Mock private UserService userService;
+  @Spy private PasswordEncoder passwordEncoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
   @InjectMocks private DefaultUserInitializer initializer;
 
   @Test
@@ -37,7 +41,8 @@ class DefaultUserInitializerTest {
 
     var saved = ArgumentCaptor.forClass(WebGoatUser.class);
     verify(userRepository).save(saved.capture());
-    assertThat(saved.getValue().getPassword()).isEqualTo("webgoat");
+    assertThat(saved.getValue().getPassword()).startsWith("{bcrypt}");
+    assertThat(passwordEncoder.matches("webgoat", saved.getValue().getPassword())).isTrue();
     assertThat(saved.getValue().getRole()).isEqualTo(WebGoatUser.ROLE_ADMIN);
     assertThat(saved.getValue().getTrack()).isEqualTo("developer");
     assertThat(saved.getValue().isTrackChosen()).isTrue();

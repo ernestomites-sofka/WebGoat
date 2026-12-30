@@ -8,6 +8,7 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 /**
@@ -28,6 +29,7 @@ public class DefaultUserInitializer implements ApplicationRunner {
 
   private final UserRepository userRepository;
   private final UserService userService;
+  private final PasswordEncoder passwordEncoder;
 
   @Override
   public void run(ApplicationArguments args) {
@@ -35,7 +37,7 @@ public class DefaultUserInitializer implements ApplicationRunner {
     if (userRepository.existsByUsername(ADMIN_USERNAME)) {
       // Always ensure the admin has the correct role AND the known demo password so that
       // the credentials remain predictable after every restart regardless of mid-session resets.
-      var admin = new WebGoatUser(ADMIN_USERNAME, DEFAULT_PASSWORD, WebGoatUser.ROLE_ADMIN);
+      var admin = newAdmin();
       // The path the admin follows is not a credential; it stays.
       var existing = userRepository.findByUsername(ADMIN_USERNAME);
       if (existing != null) {
@@ -47,7 +49,7 @@ public class DefaultUserInitializer implements ApplicationRunner {
           "Ensured '{}' account is WEBGOAT_ADMIN with the default demo password.",
           ADMIN_USERNAME);
     } else {
-      userRepository.save(new WebGoatUser(ADMIN_USERNAME, DEFAULT_PASSWORD, WebGoatUser.ROLE_ADMIN));
+      userRepository.save(newAdmin());
       log.info(
           "Created default admin account '{}' with role {}.",
           ADMIN_USERNAME,
@@ -65,5 +67,10 @@ public class DefaultUserInitializer implements ApplicationRunner {
     } else {
       log.info("Default regular user account '{}' already exists. Skipping initialization.", DEFAULT_USER_USERNAME);
     }
+  }
+
+  private WebGoatUser newAdmin() {
+    return new WebGoatUser(
+        ADMIN_USERNAME, passwordEncoder.encode(DEFAULT_PASSWORD), WebGoatUser.ROLE_ADMIN);
   }
 }

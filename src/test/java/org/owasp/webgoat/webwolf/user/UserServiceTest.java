@@ -5,7 +5,6 @@
 package org.owasp.webgoat.webwolf.user;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatExceptionOfType;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -14,14 +13,21 @@ import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 public class UserServiceTest {
 
   @Mock private UserRepository mockUserRepository;
+
+  @Spy
+  private PasswordEncoder passwordEncoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
 
   @InjectMocks private UserService sut;
 
@@ -55,6 +61,10 @@ public class UserServiceTest {
 
     sut.addUser(username, password);
 
-    verify(mockUserRepository, times(1)).save(any(WebWolfUser.class));
+    var saved = ArgumentCaptor.forClass(WebWolfUser.class);
+    verify(mockUserRepository, times(1)).save(saved.capture());
+    Assertions.assertThat(saved.getValue().getPassword()).startsWith("{bcrypt}");
+    Assertions.assertThat(passwordEncoder.matches(password, saved.getValue().getPassword()))
+        .isTrue();
   }
 }
